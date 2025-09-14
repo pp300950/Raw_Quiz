@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ปลอมจัด ปรับจริง</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Kanit:wght@400;700&display=swap');
+
+        :root {
+            --primary-color: #4a148c; /* Deep Purple */
+            --secondary-color: #ffab40; /* Amber */
+            --correct-color: #4caf50; /* Green */
+            --incorrect-color: #f44336; /* Red */
+            --bg-color: #f3e5f5; /* Light Purple */
+            --text-color: #333;
+            --card-bg: #ffffff;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Kanit', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            background-color: var(--card-bg);
+            border-radius: 15px;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+            width: 100%;
+            max-width: 800px;
+            overflow: hidden;
+            text-align: center;
+            position: relative; /* <<< NEW: Needed for pop-up positioning */
+        }
+        
+        /* --- NEW: Taunt Pop-up Styling --- */
+        #taunt-popup {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            background-color: var(--incorrect-color);
+            color: white;
+            padding: 10px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            transform: translateY(-100%);
+            transition: transform 0.4s ease-in-out;
+            z-index: 10;
+        }
+        #taunt-popup.show {
+            transform: translateY(0);
+        }
+        /* --- END NEW --- */
+
+
+        .screen {
+            padding: 40px;
+            display: none; /* Hide all screens by default */
+        }
+
+        .screen.active {
+            display: block;
+            animation: fadeIn 0.5s;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        
+        #start-screen h1 {
+            font-size: 3rem;
+            color: var(--primary-color);
+            margin-bottom: 20px;
+        }
+        
+        #countdown-screen h1 {
+            font-size: 6rem;
+            color: var(--primary-color);
+            animation: countdown-pulse 1s infinite;
+        }
+
+        @keyframes countdown-pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+
+        .game-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            font-size: 1.2rem;
+        }
+
+        #question-counter {
+            background: var(--primary-color);
+            color: white;
+            padding: 5px 15px;
+            border-radius: 20px;
+        }
+        
+        #score-container { /* <<< NEW: Wrapper for score animation */
+            position: relative;
+        }
+        
+        #score-display {
+            font-weight: bold;
+        }
+        
+        /* --- NEW: Score animation styling --- */
+        .score-popup {
+            position: absolute;
+            top: -10px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: var(--correct-color);
+            font-weight: bold;
+            font-size: 1.5rem;
+            animation: plus-score-anim 1.5s ease-out forwards;
+            pointer-events: none; /* Make it unclickable */
+        }
+        
+        @keyframes plus-score-anim {
+            0% {
+                transform: translate(-50%, 0);
+                opacity: 1;
+            }
+            100% {
+                transform: translate(-50%, -50px);
+                opacity: 0;
+            }
+        }
+        /* --- END NEW --- */
+
+
+        #timer-bar-container {
+            width: 100%;
+            height: 10px;
+            background-color: #e0e0e0;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            overflow: hidden;
+        }
+
+        #timer-bar {
+            height: 100%;
+            width: 100%;
+            background-color: var(--secondary-color);
+            transition: width 0.1s linear;
+        }
+
+        #question-container {
+            min-height: 80px;
+        }
+
+        #question-text {
+            font-size: 1.5rem;
+            margin-bottom: 20px;
+        }
+
+        #answer-buttons {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 10px;
+        }
+
+        @media (min-width: 600px) {
+            #answer-buttons {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        .btn {
+            font-family: 'Kanit', sans-serif;
+            font-size: 1rem;
+            padding: 15px;
+            border: 2px solid var(--primary-color);
+            background-color: white;
+            color: var(--primary-color);
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.2s ease-in-out;
+            text-align: left;
+        }
+
+        .btn:hover:not(:disabled) {
+            background-color: var(--primary-color);
+            color: white;
+            transform: translateY(-2px);
+        }
+        
+        .btn.correct {
+            background-color: var(--correct-color);
+            border-color: var(--correct-color);
+            color: white;
+            animation: pulse 0.5s;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+
+        .btn.incorrect {
+            background-color: var(--incorrect-color);
+            border-color: var(--incorrect-color);
+            color: white;
+        }
+
+        .btn:disabled {
+            cursor: not-allowed;
+            opacity: 0.7;
+        }
+
+        .controls {
+            margin-top: 30px;
+        }
+
+        .next-btn, .start-btn, .restart-btn {
+            font-family: 'Kanit', sans-serif;
+            font-size: 1.2rem;
+            padding: 10px 40px;
+            border-radius: 25px;
+            border: none;
+            background-color: var(--secondary-color);
+            color: var(--primary-color);
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        
+        .next-btn:hover, .start-btn:hover, .restart-btn:hover {
+            transform: scale(1.05);
+        }
+        
+        .hide {
+            display: none;
+        }
+
+        #results-screen h2 {
+            font-size: 2.5rem;
+            margin-bottom: 20px;
+            color: var(--primary-color);
+        }
+
+        #final-score {
+            font-size: 3rem;
+            font-weight: bold;
+            color: var(--secondary-color);
+            margin-bottom: 10px;
+        }
+        
+        #correct-count-display { /* <<< NEW ELEMENT */
+            font-size: 1.2rem;
+            margin-bottom: 20px;
+        }
+
+        #incorrect-summary {
+            text-align: left;
+            margin-top: 20px;
+        }
+        
+        #incorrect-summary ul {
+            list-style: none;
+            padding-left: 0;
+        }
+
+        #incorrect-summary li {
+            background-color: #ffeeee;
+            border-left: 5px solid var(--incorrect-color);
+            padding: 10px;
+            margin-bottom: 10px;
+            border-radius: 5px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div id="taunt-popup">ผิดซะงั้น!</div>
+
+        <div id="start-screen" class="screen active">
+            <h1>ปลอมจัด ปรับจริง</h1>
+            <p>ทดสอบความรู้ของคุณเกี่ยวกับข่าวปลอมและการปลอมแปลง</p>
+            <div class="controls">
+                <button id="start-btn" class="start-btn">เตรียมพร้อม</button>
+            </div>
+        </div>
+
+        <div id="countdown-screen" class="screen">
+            <h1 id="countdown-timer">3</h1>
+        </div>
+
+        <div id="game-screen" class="screen">
+            <div class="game-header">
+                <div id="question-counter"></div>
+                <div id="score-container">
+                    <div id="score-display">คะแนน: 0</div>
+                </div>
+            </div>
+            <div id="timer-bar-container">
+                <div id="timer-bar"></div>
+            </div>
+            <div id="question-container">
+                <p id="question-text">Question goes here</p>
+            </div>
+            <div id="answer-buttons">
+                </div>
+            <div class="controls">
+                <button id="next-btn" class="next-btn hide">ข้อต่อไป</button>
+            </div>
+        </div>
+
+        <div id="results-screen" class="screen">
+            <h2>สรุปผล</h2>
+            <p>คะแนนรวมของคุณคือ</p>
+            <p id="final-score">0</p>
+            <p id="correct-count-display"></p>
+            <div id="incorrect-summary">
+                <h3>ข้อที่ตอบผิด:</h3>
+                <ul id="incorrect-list"></ul>
+            </div>
+            <div class="controls">
+                <button id="restart-btn" class="restart-btn">เล่นอีกครั้ง</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const questions = [
+            // ... (Same question data as before, no changes needed here) ...
+             { question: 'การปลอมมีกี่ประเภท', answers: [{ text: '1', correct: false }, { text: '2', correct: false }, { text: '3', correct: true }, { text: '4', correct: false }] }, { question: 'การปลอมเอกสารเป็นคดีใด', answers: [{ text: 'อาญา', correct: true }, { text: 'ถูกทั้งหมด', correct: false }, { text: 'อาญา และ แพ่ง', correct: false }, { text: 'แพ่ง', correct: false }] }, { question: 'การปลอมเอกสารอยู่มาตราใด', answers: [{ text: '264', correct: true }, { text: '356', correct: false }, { text: '236', correct: false }, { text: '164', correct: false }] }, { question: 'การนำธนบัตรปลอมที่ตัวเองไม่ได้เป็นคนทำ ไปใช้จ่ายถือว่ามีความผิดหรือไม่?', answers: [{ text: 'ผิดถ้ารู้ว่าเป็นของปลอมแล้วยังเอาไปใช้', correct: true }, { text: 'ไม่ผิดเพราะไม่ได้ทำเอง', correct: false }, { text: 'ผิดเฉพาะถ้าใช้เงินเกิน 1 ครั้ง', correct: false }, { text: 'ไม่ผิดถ้าใช้ซื้อของกินเล็กๆน้อยๆ', correct: false }] }, { question: 'ถ้าผู้ใดปลอม สัญญาเงินกู้แล้วเอาไปฟ้องในศาล ข้อหาอะไรจะตามมา?', answers: [{ text: 'ผิดวินัยทนายความเท่านั้น', correct: false }, { text: 'ทำเอกสารปลอม+ใช้เอกสารปลอม', correct: true }, { text: 'ผิดเฉพาะแพ่งไม่ใช่อาญา', correct: false }, { text: 'แค่ศาลไม่รับฟ้อง', correct: false }] }, { question: 'การปลอม บัตรนักศึกษา แล้วใช้จริงเพื่อขอลดราคาค่าเข้าโรงหนังเข้าข่ายความผิดใด?', answers: [{ text: 'ใช้เอกสารสิทธิ์ปลอม', correct: true }, { text: 'ผิดวินัยนักศึกษาแต่ไม่ผิดกฎหมาย', correct: false }, { text: 'ปลอมบัตรโดยสาร', correct: false }, { text: 'แค่ผิดกฎโรงหนัง', correct: false }] }, { question: 'ถ้าเพื่อนทำธนบัตรปลอม 20 บาทไปใช้เเละโดนจับโทษสูงสุดจะเหมือนกับทำแบงค์ 1,000ปลอมไหม?', answers: [{ text: 'ถูกทุกข้อ', correct: false }, { text: 'ไม่มีโทษ', correct: false }, { text: 'ไม่เหมือนกันเพราะมูลค่าต่างกัน', correct: false }, { text: 'เหมือนกันเพราะกฎหมายมองที่การปลอมไม่ใช่จำนวนเงิน', correct: true }] }, { question: 'ข่าวลือ บอกว่าถ้าสอบตกวิชากฎหมาย จะออกประกาศยกเลิกวิชา คำถามคือ?', answers: [{ text: 'ทำไมไม่เป็นเรื่องจริงสักที', correct: false }, { text: 'ความฝันของเด็กไทย', correct: false }, { text: 'ข่าวปลอมแน่นอน', correct: true }, { text: 'ถูกทุกข้อ', correct: false }] }, { question: 'ใครขายข่าวยารักษาโรค-รักษาทุกโรคได้ โดยไม่มีหลักฐานสิ่งเหล่านี้เข้าข่ายอะไร?', answers: [{ text: 'แค่โฆษณาเกินจริง', correct: false }, { text: 'ปลอดภัยถ้ามีคนซื้อจริง', correct: false }, { text: 'เผยแพร่ข้อมูลเท็จ/หลอกลวงอาจเข้าข่ายฉ้อโกงหรือผิดกฎหมายสาธารณสุข', correct: true }, { text: 'แค่การตลาดอิสระ', correct: false }] }, { question: 'ข้อใดเป็นเครื่องมือที่ช่วยป้องกันการตกเป็นผู้เผยแพร่ข่าวปลอม', answers: [{ text: 'เชื่อเฉพาะเพจที่มีคนกดไลค์เยอะ', correct: false }, { text: 'แชร์ทุกโพสต์เพราะกลัวตกเทรนด์', correct: false }, { text: 'ตรวจสอบหลายแหล่งดูแหล่งข่าว', correct: true }, { text: 'ปิดคอมพิวเตอร์แล้วนอน', correct: false }] }, { question: 'อาจารย์มงคล ทานอาหารร้านใดบ่อยที่สุด?', answers: [{ text: 'ขนมจีนยายเป้า', correct: false }, { text: 'แม่จิตรโภชนา', correct: true }, { text: 'กวยจั๊บญวนอุบล', correct: false }, { text: 'ขนมจีนแม่สมนึก', correct: false }], noPoints: true }
+        ];
+
+        // --- NEW: Taunt messages array ---
+        const tauntMessages = ["ผิดเป็นครู ถูกเป็นไรตอบไม่ได้", "ทำไรก่อน ตอบมั่วหรอ", "ตอบช้าละยัง ผิดอีก", "อ่านป่ะเนี่ย ผิดได้ไง", "อย่าอ๋อง คิดก่อนตอบ","ควาย โง่จริงๆ"];
+
+        const startButton = document.getElementById('start-btn');
+        const nextButton = document.getElementById('next-btn');
+        const restartButton = document.getElementById('restart-btn');
+
+        const screens = {
+            start: document.getElementById('start-screen'),
+            countdown: document.getElementById('countdown-screen'),
+            game: document.getElementById('game-screen'),
+            results: document.getElementById('results-screen')
+        };
+        
+        const questionTextElement = document.getElementById('question-text');
+        const answerButtonsElement = document.getElementById('answer-buttons');
+        const questionCounterElement = document.getElementById('question-counter');
+        const scoreDisplayElement = document.getElementById('score-display');
+        const finalScoreElement = document.getElementById('final-score');
+        const incorrectListElement = document.getElementById('incorrect-list');
+        const countdownTimerElement = document.getElementById('countdown-timer');
+        const timerBarElement = document.getElementById('timer-bar');
+        const scoreContainer = document.getElementById('score-container'); // NEW
+        const correctCountDisplayElement = document.getElementById('correct-count-display'); // NEW
+        const tauntPopupElement = document.getElementById('taunt-popup'); // NEW
+
+        let shuffledQuestions, currentQuestionIndex;
+        let score = 0;
+        let correctAnswersCount = 0; // NEW
+        let incorrectAnswers = [];
+        let timer;
+        let timeLeft = 20;
+        const TIME_LIMIT = 20;
+
+        function switchScreen(screenName) {
+            Object.values(screens).forEach(screen => screen.classList.remove('active'));
+            screens[screenName].classList.add('active');
+        }
+
+        function startGame() {
+            switchScreen('countdown');
+            let count = 3;
+            countdownTimerElement.innerText = count;
+            const countdownInterval = setInterval(() => {
+                count--;
+                if (count > 0) {
+                    countdownTimerElement.innerText = count;
+                } else {
+                    clearInterval(countdownInterval);
+                    startQuizProper();
+                }
+            }, 1000);
+        }
+
+        function startQuizProper() {
+            switchScreen('game');
+            shuffledQuestions = questions.sort(() => Math.random() - 0.5);
+            currentQuestionIndex = 0;
+            score = 0;
+            correctAnswersCount = 0; // NEW: Reset count
+            incorrectAnswers = [];
+            scoreDisplayElement.innerText = `คะแนน: 0`;
+            nextButton.classList.add('hide');
+            setNextQuestion();
+        }
+        
+        function setNextQuestion() {
+            resetState();
+            if (currentQuestionIndex < shuffledQuestions.length) {
+                showQuestion(shuffledQuestions[currentQuestionIndex]);
+                startTimer();
+            } else {
+                showResults();
+            }
+        }
+
+        function startTimer() {
+            timeLeft = TIME_LIMIT;
+            timerBarElement.style.transition = 'none';
+            timerBarElement.style.width = '100%';
+            setTimeout(() => {
+                timerBarElement.style.transition = `width ${TIME_LIMIT}s linear`;
+                timerBarElement.style.width = '0%';
+            }, 100);
+
+            timer = setInterval(() => {
+                timeLeft--;
+                if (timeLeft <= 0) {
+                    clearInterval(timer);
+                    timeUp();
+                }
+            }, 1000);
+        }
+        
+        // --- NEW: Function for taunt pop-up ---
+        function showTaunt(isTimeUp = false) {
+            const message = isTimeUp ? "เวลาหมดจ้า!" : tauntMessages[Math.floor(Math.random() * tauntMessages.length)];
+            tauntPopupElement.innerText = message;
+            tauntPopupElement.classList.add('show');
+            setTimeout(() => {
+                tauntPopupElement.classList.remove('show');
+            }, 2000); // Pop-up stays for 2 seconds
+        }
+
+        function timeUp() {
+            showTaunt(true); // show "Time's up" message
+            const currentQuestion = shuffledQuestions[currentQuestionIndex];
+            incorrectAnswers.push({
+                question: currentQuestion.question,
+                correctAnswer: currentQuestion.answers.find(a => a.correct).text
+            });
+            showSolution();
+        }
+
+        function showQuestion(question) {
+            questionCounterElement.innerText = `ข้อที่ ${currentQuestionIndex + 1} / ${shuffledQuestions.length}`;
+            questionTextElement.innerText = question.question;
+            if (question.noPoints) {
+                questionTextElement.innerText += " (ข้อนี้ไม่คิดคะแนน)";
+            }
+            
+            question.answers.forEach(answer => {
+                const button = document.createElement('button');
+                button.innerText = answer.text;
+                button.classList.add('btn');
+                if (answer.correct) {
+                    button.dataset.correct = answer.correct;
+                }
+                button.addEventListener('click', selectAnswer);
+                answerButtonsElement.appendChild(button);
+            });
+        }
+        
+        function resetState() {
+            nextButton.classList.add('hide');
+            while (answerButtonsElement.firstChild) {
+                answerButtonsElement.removeChild(answerButtonsElement.firstChild);
+            }
+            clearInterval(timer);
+            timerBarElement.style.transition = 'none';
+        }
+
+        function selectAnswer(e) {
+            clearInterval(timer);
+            timerBarElement.style.transition = 'none';
+            const selectedButton = e.target;
+            const correct = selectedButton.dataset.correct === 'true';
+            
+            const currentQuestion = shuffledQuestions[currentQuestionIndex];
+            if (correct) {
+                correctAnswersCount++; // NEW: Increment correct count
+                let pointsEarned = 0;
+                if (!currentQuestion.noPoints) {
+                    pointsEarned = Math.floor((timeLeft / TIME_LIMIT) * 1000);
+                    score += pointsEarned;
+                    scoreDisplayElement.innerText = `คะแนน: ${score}`;
+                    
+                    // --- NEW: Show score animation ---
+                    const pointsPopup = document.createElement('div');
+                    pointsPopup.innerText = `+${pointsEarned}`;
+                    pointsPopup.classList.add('score-popup');
+                    scoreContainer.appendChild(pointsPopup);
+                    setTimeout(() => pointsPopup.remove(), 1500); // Remove after animation
+                }
+                selectedButton.classList.add('correct');
+            } else {
+                showTaunt(); // NEW: Show random taunt message
+                selectedButton.classList.add('incorrect');
+                incorrectAnswers.push({
+                    question: currentQuestion.question,
+                    correctAnswer: currentQuestion.answers.find(a => a.correct).text
+                });
+            }
+
+            showSolution();
+        }
+
+        function showSolution() {
+             Array.from(answerButtonsElement.children).forEach(button => {
+                if (button.dataset.correct === 'true') {
+                    button.classList.add('correct');
+                }
+                button.disabled = true;
+            });
+
+            if (currentQuestionIndex < shuffledQuestions.length) {
+                nextButton.classList.remove('hide');
+            }
+        }
+        
+        function showResults() {
+            switchScreen('results');
+            finalScoreElement.innerText = score;
+            // NEW: Show correct answers count
+            correctCountDisplayElement.innerText = `ตอบถูก: ${correctAnswersCount} / ${shuffledQuestions.length} ข้อ`;
+
+            incorrectListElement.innerHTML = '';
+            if (incorrectAnswers.length === 0) {
+                incorrectListElement.innerHTML = '<li>สุดยอด! คุณตอบถูกทุกข้อ</li>';
+            } else {
+                incorrectAnswers.forEach(item => {
+                    const li = document.createElement('li');
+                    li.innerHTML = `<b>คำถาม:</b> ${item.question}<br><b>คำตอบที่ถูก:</b> ${item.correctAnswer}`;
+                    incorrectListElement.appendChild(li);
+                });
+            }
+        }
+
+        startButton.addEventListener('click', startGame);
+        nextButton.addEventListener('click', () => {
+            currentQuestionIndex++;
+            setNextQuestion();
+        });
+        restartButton.addEventListener('click', () => {
+            switchScreen('start');
+        });
+    </script>
+</body>
+</html>
